@@ -285,16 +285,20 @@ const GATE_KEY  = 'sib_last_view';
 const GATE_MS   = 72 * 60 * 60 * 1000; // 72 hours
 
 function checkGate() {
-  const now   = Date.now();
-  const stamp = localStorage.getItem(GATE_KEY);
+  const now        = Date.now();
+  const SESSION_KEY = 'sib_session_active';
 
-  if (!stamp) {
-    // Rule 1: No stamp → set it, show content
-    localStorage.setItem(GATE_KEY, now);
+  // Rule 1 & 4: Fresh scan or fresh URL open = new session (sessionStorage is always
+  // empty on a new tab/scan). Always show content, set both stamps fresh.
+  if (!sessionStorage.getItem(SESSION_KEY)) {
+    sessionStorage.setItem(SESSION_KEY, '1');   // mark this session as active
+    localStorage.setItem(GATE_KEY, now);        // reset the 72h timer
     return true;
   }
 
-  const elapsed = now - parseInt(stamp, 10);
+  // Existing tab/window — check how long since last active view
+  const stamp   = localStorage.getItem(GATE_KEY);
+  const elapsed = stamp ? (now - parseInt(stamp, 10)) : Infinity;
 
   if (elapsed < GATE_MS) {
     // Rule 2: Within 72h → refresh stamp, show content
@@ -302,7 +306,7 @@ function checkGate() {
     return true;
   }
 
-  // Rule 3: 72h+ elapsed → clear stamp, show gate
+  // Rule 3: 72h+ in same tab without rescanning → clear stamp, show gate
   localStorage.removeItem(GATE_KEY);
   return false;
 }
